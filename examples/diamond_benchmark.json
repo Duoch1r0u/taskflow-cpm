@@ -1,0 +1,54 @@
+{
+  "project_name": "diamond-benchmark",
+  "daily_capacity_hours": 8.0,
+  "tasks": [
+    {
+      "id": "A",
+      "title": "Project Kickoff",
+      "duration_days": 3,
+      "assignee": "u1",
+      "daily_hours": 4.0,
+      "dependencies": []
+    },
+    {
+      "id": "B",
+      "title": "Backend Module",
+      "duration_days": 4,
+      "assignee": "u2",
+      "daily_hours": 6.0,
+      "dependencies": ["A"]
+    },
+    {
+      "id": "C",
+      "title": "Frontend Module",
+      "duration_days": 2,
+      "assignee": "u3",
+      "daily_hours": 6.0,
+      "dependencies": ["A"]
+    },
+    {
+      "id": "D",
+      "title": "Database Schema",
+      "duration_days": 5,
+      "assignee": "u2",
+      "daily_hours": 4.0,
+      "dependencies": ["A"]
+    },
+    {
+      "id": "E",
+      "title": "System Integration",
+      "duration_days": 3,
+      "assignee": "u1",
+      "daily_hours": 6.0,
+      "dependencies": ["B", "C", "D"]
+    },
+    {
+      "id": "F",
+      "title": "Final Acceptance",
+      "duration_days": 2,
+      "assignee": "u3",
+      "daily_hours": 4.0,
+      "dependencies": ["E"]
+    }
+  ]
+}

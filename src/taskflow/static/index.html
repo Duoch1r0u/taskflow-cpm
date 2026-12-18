@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow-CPM — 排期与关键路径看板</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1b2432;
+      --muted: #5d6b82;
+      --border: #dde3ee;
+      --primary: #2563eb;
+      --critical: #dc2626;
+      --normal: #0d9488;
+      --warn: #d97706;
+      --warn-bg: #fef3c7;
+      --danger-bg: #fee2e2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: #111827;
+      color: #fff;
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header .sub { font-size: 13px; color: #9ca3af; }
+    .container { max-width: 1220px; margin: 22px auto; padding: 0 20px 40px; }
+    .toolbar, .grid-4, .two-col { display: grid; gap: 16px; margin-bottom: 18px; }
+    .toolbar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .grid-4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .two-col { grid-template-columns: 340px 1fr; align-items: start; }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font-size: 26px; font-weight: 700; margin-top: 4px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 8px 0 4px; }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .toolbar select, .toolbar input { width: auto; min-width: 160px; }
+    button {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--primary);
+      color: #fff;
+    }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    button.danger { background: var(--critical); color: #fff; padding: 4px 8px; font-size: 12px; }
+    .alert {
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 14px;
+      display: none;
+    }
+    .alert.error { background: var(--danger-bg); color: #991b1b; border: 1px solid #fca5a5; display: block; }
+    .alert.ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; display: block; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8fafc; color: var(--muted); font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge.crit { background: #fee2e2; color: #b91c1c; }
+    .badge.norm { background: #ccfbf1; color: #0f766e; }
+    .gantt-row {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 0;
+      border-bottom: 1px dashed #eef2f7;
+    }
+    .gantt-track {
+      position: relative;
+      height: 26px;
+      background: #f1f5f9;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .gantt-bar {
+      position: absolute;
+      top: 3px;
+      height: 20px;
+      border-radius: 4px;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      padding: 0 6px;
+      white-space: nowrap;
+    }
+    .gantt-slack {
+      position: absolute;
+      top: 9px;
+      height: 8px;
+      border: 1px dashed #64748b;
+      background: rgba(148, 163, 184, 0.2);
+      border-radius: 3px;
+    }
+    .cp-pill {
+      display: inline-block;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 13px;
+      margin: 4px 6px 4px 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>TaskFlow-CPM</h1>
+      <div class="sub">任务依赖拓扑排期 · 关键路径分析 (CPM) · 每日工时冲突检测</div>
+    </div>
+    <div>
+      <button class="secondary" onclick="exportReport('md')">导出 Markdown</button>
+      <button class="secondary" onclick="exportReport('json')">导出 JSON</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="statusBox" class="alert"></div>
+
+    <div class="toolbar">
+      <strong>当前项目：</strong>
+      <select id="projectSelect" onchange="loadSchedule()"></select>
+      <input id="newProjectName" placeholder="新建项目名（如 demo）" />
+      <input id="newProjectCap" type="number" step="0.5" min="1" max="24" value="8" style="width:90px" title="每日工时上限" />
+      <button onclick="createProject()">创建项目</button>
+      <button class="secondary" onclick="loadSampleDemo()">导入示例基准项目</button>
+    </div>
+
+    <div class="grid-4">
+      <div class="card"><div class="kpi-label">最短总工期 (Makespan)</div><div class="kpi-val" id="kpiMakespan">-</div></div>
+      <div class="card"><div class="kpi-label">任务总数</div><div class="kpi-val" id="kpiTasks">-</div></div>
+      <div class="card"><div class="kpi-label">关键任务数 (Slack = 0)</div><div class="kpi-val" id="kpiCritical">-</div></div>
+      <div class="card"><div class="kpi-label">工时超载冲突</div><div class="kpi-val" id="kpiConflicts">-</div></div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h2>添加任务</h2>
+        <label>任务 ID</label>
+        <input id="tId" placeholder="例如 T1" />
+        <label>任务名称</label>
+        <input id="tTitle" placeholder="例如 需求分析与 PRD" />
+        <label>工期（整数天）</label>
+        <input id="tDur" type="number" min="1" value="2" />
+        <label>负责人</label>
+        <input id="tAssignee" value="alice" />
+        <label>每日投入工时</label>
+        <input id="tHours" type="number" step="0.5" min="0.5" max="24" value="4" />
+        <label>前置依赖（逗号分隔，如 T1,T2）</label>
+        <input id="tDeps" placeholder="留空表示无前置任务" />
+        <div style="margin-top:14px">
+          <button style="width:100%" onclick="addTask()">添加并重算排期</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>关键路径 (Critical Paths)</h2>
+          <div id="criticalPaths">暂无数据</div>
+        </div>
+
+        <div class="card">
+          <h2>甘特图与浮动时间 (红色 = 关键任务，虚线 = Slack)</h2>
+          <div id="ganttContainer">暂无任务</div>
+        </div>
+
+        <div class="card">
+          <h2>任务排期明细 (ES / EF / LS / LF / Slack)</h2>
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th><th>任务</th><th>负责人</th><th>工期</th><th>日工时</th>
+                  <th>依赖</th><th>ES-EF</th><th>LS-LF</th><th>Slack</th><th>状态</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="taskTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>负责人每日工时冲突检测</h2>
+          <table>
+            <thead>
+              <tr><th>工作日</th><th>负责人</th><th>累计工时</th><th>上限</th><th>超出</th><th>冲突任务</th></tr>
+            </thead>
+            <tbody id="conflictTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function showMsg(msg, isError) {
+      const box = document.getElementById('statusBox');
+      box.textContent = msg;
+      box.className = 'alert ' + (isError ? 'error' : 'ok');
+      if (!isError) setTimeout(() => { box.className = 'alert'; }, 3500);
+    }
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...options
+      });
+      const text = await res.text();
+      let data = {};
+      try { data = JSON.parse(text); } catch { data = { error: text }; }
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      return data;
+    }
+
+    async function refreshProjects(selectName) {
+      const data = await api('/api/projects');
+      const sel = document.getElementById('projectSelect');
+      sel.innerHTML = '';
+      if (data.projects.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '（暂无项目，请创建或导入示例）';
+        sel.appendChild(opt);
+        renderEmpty();
+        return;
+      }
+      data.projects.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.name;
+        opt.textContent = `${p.name} (${p.task_count} tasks, ${p.daily_capacity_hours}h/d)`;
+        sel.appendChild(opt);
+      });
+      if (selectName) sel.value = selectName;
+      await loadSchedule();
+    }
+
+    function renderEmpty() {
+      document.getElementById('kpiMakespan').textContent = '-';
+      document.getElementById('kpiTasks').textContent = '0';
+      document.getElementById('kpiCritical').textContent = '0';
+      document.getElementById('kpiConflicts').textContent = '0';
+      document.getElementById('criticalPaths').textContent = '暂无数据';
+      document.getElementById('ganttContainer').textContent = '暂无任务';
+      document.getElementById('taskTableBody').innerHTML = '';
+      document.getElementById('conflictTableBody').innerHTML = '';
+    }
+
+    async function loadSchedule() {
+      const name = document.getElementById('projectSelect').value;
+      if (!name) return renderEmpty();
+      try {
+        const data = await api(`/api/projects/${encodeURIComponent(name)}/schedule`);
+        renderSchedule(data);
+      } catch (err) {
+        showMsg(err.message, true);
+      }
+    }
+
+    function renderSchedule(data) {
+      document.getElementById('kpiMakespan').textContent = `${data.makespan} 天`;
+      document.getElementById('kpiTasks').textContent = String(data.tasks.length);
+      document.getElementById('kpiCritical').textContent = String(data.critical_tasks.length);
+      document.getElementById('kpiConflicts').textContent = String(data.conflicts.length);
+
+      const cpBox = document.getElementById('criticalPaths');
+      cpBox.innerHTML = '';
+      if (data.critical_paths.length === 0) {
+        cpBox.textContent = '暂无关键路径';
+      } else {
+        data.critical_paths.forEach(p => {
+          const span = document.createElement('span');
+          span.className = 'cp-pill';
+          span.textContent = p.join(' -> ');
+          cpBox.appendChild(span);
+        });
+      }
+
+      const gantt = document.getElementById('ganttContainer');
+      gantt.innerHTML = '';
+      const total = Math.max(data.makespan, 1);
+      if (data.tasks.length === 0) {
+        gantt.textContent = '当前项目暂无任务，请在左侧添加。';
+      } else {
+        data.tasks.forEach(t => {
+          const row = document.createElement('div');
+          row.className = 'gantt-row';
+
+          const label = document.createElement('div');
+          label.style.fontSize = '13px';
+          label.textContent = `${t.id}: ${t.title}`;
+
+          const track = document.createElement('div');
+          track.className = 'gantt-track';
+
+          if (t.slack > 0) {
+            const slackBar = document.createElement('div');
+            slackBar.className = 'gantt-slack';
+            slackBar.style.left = `${(t.ef / total) * 100}%`;
+            slackBar.style.width = `${(t.slack / total) * 100}%`;
+            slackBar.title = `Slack: ${t.slack}d`;
+            track.appendChild(slackBar);
+          }
+
+          const bar = document.createElement('div');
+          bar.className = 'gantt-bar';
+          bar.style.left = `${(t.es / total) * 100}%`;
+          bar.style.width = `${Math.max((t.duration_days / total) * 100, 3)}%`;
+          bar.style.background = t.is_critical ? 'var(--critical)' : 'var(--normal)';
+          bar.textContent = `${t.es}-${t.ef}d (${t.assignee})`;
+          track.appendChild(bar);
+
+          row.appendChild(label);
+          row.appendChild(track);
+          gantt.appendChild(row);
+        });
+      }
+
+      const tbody = document.getElementById('taskTableBody');
+      tbody.innerHTML = '';
+      data.tasks.forEach(t => {
+        const tr = document.createElement('tr');
+        const cells = [
+          t.id, t.title, t.assignee, `${t.duration_days}d`, `${t.daily_hours}h`,
+          t.dependencies.join(', ') || '-', `${t.es} - ${t.ef}`, `${t.ls} - ${t.lf}`, String(t.slack)
+        ];
+        cells.forEach(val => {
+          const td = document.createElement('td');
+          td.textContent = val;
+          tr.appendChild(td);
+        });
+
+        const statusTd = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = 'badge ' + (t.is_critical ? 'crit' : 'norm');
+        badge.textContent = t.is_critical ? '关键' : '非关键';
+        statusTd.appendChild(badge);
+        tr.appendChild(statusTd);
+
+        const opTd = document.createElement('td');
+        const delBtn = document.createElement('button');
+        delBtn.className = 'danger';
+        delBtn.textContent = '删除';
+        delBtn.onclick = () => deleteTask(t.id);
+        opTd.appendChild(delBtn);
+        tr.appendChild(opTd);
+
+        tbody.appendChild(tr);
+      });
+
+      const cbody = document.getElementById('conflictTableBody');
+      cbody.innerHTML = '';
+      if (data.conflicts.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 6;
+        td.textContent = '未检测到超载冲突。';
+        tr.appendChild(td);
+        cbody.appendChild(tr);
+      } else {
+        data.conflicts.forEach(c => {
+          const tr = document.createElement('tr');
+          [`Day ${c.day}`, c.assignee, `${c.total_hours}h`, `${c.capacity_hours}h`, `+${c.excess_hours}h`, c.task_ids.join(', ')]
+            .forEach(val => {
+              const td = document.createElement('td');
+              td.textContent = val;
+              tr.appendChild(td);
+            });
+          cbody.appendChild(tr);
+        });
+      }
+    }
+
+    async function createProject() {
+      const name = document.getElementById('newProjectName').value.trim();
+      const cap = parseFloat(document.getElementById('newProjectCap').value);
+      if (!name) return showMsg('请输入项目名称', true);
+      try {
+        await api('/api/projects', {
+          method: 'POST',
+          body: JSON.stringify({ name, daily_capacity_hours: cap })
+        });
+        document.getElementById('newProjectName').value = '';
+        showMsg(`项目 ${name} 创建成功`, false);
+        await refreshProjects(name);
+      } catch (err) {
+        showMsg(err.message, true);
+      }
+    }
+
+    async function addTask() {
+      const name = document.getElementById('projectSelect').value;
+      if (!name) return showMsg('请先创建或选择一个项目', true);
+      const depsRaw = document.getElementById('tDeps').value.trim();
+      const deps = depsRaw ? depsRaw.split(',').map(s => s.trim()).filter(Boolean) : [];
+      const payload = {
+        id: document.getElementById('tId').value.trim(),
+        title: document.getElementById('tTitle').value.trim(),
+        duration_days: parseInt(document.getElementById('tDur').value, 10),
+        assignee: document.getElementById('tAssignee').value.trim(),
+        daily_hours: parseFloat(document.getElementById('tHours').value),
+        dependencies: deps
+      };
+      try {
+        const res = await api(`/api/projects/${encodeURIComponent(name)}/tasks`, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        showMsg(`任务 ${payload.id} 已添加，排期已更新`, false);
+        renderSchedule(res);
+        await refreshProjects(name);
+      } catch (err) {
+        showMsg(err.message, true);
+      }
+    }
+
+    async function deleteTask(taskId) {
+      const name = document.getElementById('projectSelect').value;
+      try {
+        const res = await api(`/api/projects/${encodeURIComponent(name)}/tasks/${encodeURIComponent(taskId)}`, {
+          method: 'DELETE'
+        });
+        showMsg(`任务 ${taskId} 已删除并重算`, false);
+        renderSchedule(res);
+        await refreshProjects(name);
+      } catch (err) {
+        showMsg(err.message, true);
+      }
+    }
+
+    async function loadSampleDemo() {
+      const sample = {
+        project_name: "course-mvp-demo",
+        daily_capacity_hours: 8.0,
+        tasks: [
+          { id: "T1", title: "需求与PRD编写", duration_days: 2, assignee: "alice", daily_hours: 4.0, dependencies: [] },
+          { id: "T2", title: "系统架构设计", duration_days: 2, assignee: "bob", daily_hours: 4.0, dependencies: ["T1"] },
+          { id: "T3", title: "CPM核心引擎实现", duration_days: 4, assignee: "alice", daily_hours: 6.0, dependencies: ["T2"] },
+          { id: "T4", title: "SQLite存储层实现", duration_days: 3, assignee: "alice", daily_hours: 4.0, dependencies: ["T2"] },
+          { id: "T5", title: "CLI与Web看板", duration_days: 3, assignee: "carol", daily_hours: 5.0, dependencies: ["T3", "T4"] },
+          { id: "T6", title: "自动化验收测试", duration_days: 2, assignee: "bob", daily_hours: 6.0, dependencies: ["T5"] }
+        ]
+      };
+      try {
+        await api('/api/import?overwrite=true', { method: 'POST', body: JSON.stringify(sample) });
+        showMsg('示例项目 course-mvp-demo 已导入', false);
+        await refreshProjects(sample.project_name);
+      } catch (err) {
+        showMsg(err.message, true);
+      }
+    }
+
+    function exportReport(fmt) {
+      const name = document.getElementById('projectSelect').value;
+      if (!name) return showMsg('请先选择一个项目', true);
+      window.open(`/api/projects/${encodeURIComponent(name)}/export?format=${fmt}`, '_blank');
+    }
+
+    refreshProjects();
+  </script>
+</body>
+</html>

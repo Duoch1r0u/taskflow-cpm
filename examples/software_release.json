@@ -1,0 +1,70 @@
+{
+  "project_name": "software-release-mvp",
+  "daily_capacity_hours": 8.0,
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "需求调研与PRD定稿",
+      "duration_days": 2,
+      "assignee": "alice",
+      "daily_hours": 4.0,
+      "dependencies": []
+    },
+    {
+      "id": "T2",
+      "title": "架构设计与接口契约",
+      "duration_days": 2,
+      "assignee": "bob",
+      "daily_hours": 5.0,
+      "dependencies": ["T1"]
+    },
+    {
+      "id": "T3",
+      "title": "核心算法引擎开发",
+      "duration_days": 4,
+      "assignee": "alice",
+      "daily_hours": 6.0,
+      "dependencies": ["T2"]
+    },
+    {
+      "id": "T4",
+      "title": "数据存储层开发",
+      "duration_days": 3,
+      "assignee": "alice",
+      "daily_hours": 4.0,
+      "dependencies": ["T2"]
+    },
+    {
+      "id": "T5",
+      "title": "命令行工具开发",
+      "duration_days": 2,
+      "assignee": "carol",
+      "daily_hours": 4.0,
+      "dependencies": ["T3"]
+    },
+    {
+      "id": "T6",
+      "title": "本地Web看板开发",
+      "duration_days": 2,
+      "assignee": "carol",
+      "daily_hours": 5.0,
+      "dependencies": ["T4"]
+    },
+    {
+      "id": "T7",
+      "title": "集成测试与缺陷修复",
+      "duration_days": 3,
+      "assignee": "bob",
+      "daily_hours": 6.0,
+      "dependencies": ["T5", "T6"]
+    },
+    {
+      "id": "T8",
+      "title": "文档完善与版本发布",
+      "duration_days": 1,
+      "assignee": "alice",
+      "daily_hours": 4.0,
+      "dependencies": ["T7"]
+    }
+  ]
+}
