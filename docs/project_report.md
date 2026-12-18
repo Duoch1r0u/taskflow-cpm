@@ -61,21 +61,22 @@
 
 ### 4.1 阶段演进与 Git 记录
 
-项目严格遵循指南表 3 的 **Define → Plan → Implement → Review → Verify → Release** 工程流程推进，本地仓库（`v0.1.0` 基线）已形成 6 次分阶段结构化提交：
-1. **Define**：完成 `docs/PRD.md` 与 `docs/architecture.md`，明确 MVP 边界与 AC-1~AC-7 验收标准（commit `2a0d073`）。
-2. **Implement（核心层）**：完成领域模型、Kahn 拓扑排序 + 3 色 DFS 环追踪引擎、工时冲突检测与 SQLite 原子化存储（commit `b101ff8`）。
-3. **Implement（应用层）**：完成 Typer CLI、标准库 HTTP/REST 服务、SVG 甘特图看板及 2 组基准 JSON（commit `be4feb8`）。
-4. **Verify**：补齐 6 个测试模块共 41 条自动化测试并全部通过（commit `36b8d62`）。
-5. **CI 与协作模板**：配置 GitHub Actions 多版本 Python CI 工作流（`.github/workflows/ci.yml`）及 Issue/PR 模板（commit `5b0b946`）。
+项目严格遵循指南表 3 的 **Define → Plan → Implement → Review → Verify → Release** 工程流程推进，已推送至 GitHub 仓库（`https://github.com/Duoch1r0u/taskflow-cpm`）：
+1. **Define**：完成 `docs/PRD.md` 与 `docs/architecture.md`，明确 MVP 边界与 AC-1~AC-7 验收标准（`2a0d073`）。
+2. **Implement（核心层与应用层）**：完成领域模型、Kahn 拓扑排序 + 3 色 DFS 环追踪引擎、工时冲突检测、SQLite 存储、Typer CLI、Web 看板与基准 JSON（`b101ff8`、`be4feb8`）。
+3. **Verify & CI**：补齐 6 个测试模块共 41 条自动化测试并全部通过；配置 GitHub Actions 多版本 Python CI 工作流与 Issue/PR 模板（`36b8d62`、`5b0b946`）。
+4. **Issue → 分支 → PR → 修复 → 合并**：在 GitHub 创建 Issue `#1`，切出 `feature/issue-1` 分支完善测试说明（`dd84925`）；针对 GitHub Actions 在 Python 3.12+ 环境下因 `--no-build-isolation` 缺失 `setuptools` 失败的问题定位修复（`5abb4fd`），经 PR `#2` 自查 Review 且三版本 CI 全绿后合并至 `main`（`52c2252`）。
 
-### 4.2 小组分工与 GitHub 协作说明（诚实记录）
+### 4.2 个人独立开发与 GitHub 工程留痕
 
-- **当前状态**：本报告撰写时对应本地初始化基线 `v0.1.0`（尚未推送至远端 GitHub 开展多人在线 PR 互审）。为严格遵守“严禁伪造 PR、Review”的学术诚信要求，下表如实记录当前基线状态，并在 `docs/github_collaboration_guide.md` 中规定了推送远端后的 3–4 人真实分工与互审补全流程：
-  - **角色 A（需求与核心算法）**：负责 `engine.py`、`conflict.py` 与 `test_cpm_engine.py`。
-  - **角色 B（存储与服务编排）**：负责 `storage.py`、`service.py` 与 `test_dag_validation.py`。
-  - **角色 C（CLI 与 Web 看板）**：负责 `cli.py`、`web.py`、`static/index.html` 与 `test_integration_cli_web.py`。
-  - **角色 D（测试验收、CI 与文档）**：负责 `test_acceptance.py`、`test_error_handling.py`、GitHub Actions 与报告复现核对。
-- **统计现状**：本地结构化 Commit 6 条、Release Tag 1 个（`v0.1.0`）；远端 GitHub Issues / PR / 人工 Review 记录待团队成员按指南完成真实协作后据实回填。
+本项目由个人独立完成全部模块的设计、实现、测试与部署验证，严格通过 GitHub Issue、feature 分支、Pull Request、自查 Review 与 CI 检查完成规范开发留痕：
+
+| 工程指标 | 真实数量 / 状态 | 典型案例说明 |
+| --- | --- | --- |
+| **GitHub Issues** | 1 个（已关闭） | `#1` 补充测试套件说明并在关联 PR 合并后自动关闭 |
+| **Feature 分支与 PR** | 1 分支 / 1 PR（已合并） | `feature/issue-1` → PR `#2`（`Closes #1`），含自查 Review 评论后合并 |
+| **GitHub Actions CI** | 3 矩阵全绿通过 | Python 3.11 / 3.12 / 3.13 下 `pytest` 与 CLI 冒烟验证全部通过 |
+| **Commit 与 Release Tag** | 9+ Commits / 1 Tag | 分阶段结构化演进提交与发布标签 `v0.1.0` |
 
 ### 4.3 AI 编程工具与工程方法使用方式
 
@@ -115,7 +116,7 @@
 
 1. **未自动执行资源平衡（Resource Leveling）**：当前系统仅检测并高亮每日工时冲突，尚未在非关键任务的 `Slack` 窗口内自动推迟开工时间（如将 `T4` 延后以缓解 `alice` 冲突）。
 2. **仅支持整数工作日与相对天数**：暂未映射到真实公历日期与周末/节假日排除规则，也未支持多用户在线鉴权。
-3. **远端多人协作留痕待补齐**：目前本地 `v0.1.0` 已就绪，仍需团队成员推送至 GitHub 后真实认领 Issue、提交 feature 分支并完成互审 PR。
+3. **单人开发模式下缺少异视角人工代码审查**：本项目由个人独立完成，虽严格走完了 Issue、feature 分支、PR、自查 Review 与 CI 检查闭环，但未经过多人交叉人工 Review，在交互文案与极端用例补充上仍有通过同伴评审进一步完善的空间。
 4. **重做改进方向**：若迭代 `v0.2.0`，将优先增加“在 `Slack` 范围内自动平抑非关键任务以消除超载”的启发式调度器，并补充工期敏感度（What-if）对比视图。
 
 ---
